@@ -1,0 +1,187 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Elecciones sindicales BilboEstiba</title>
+<meta name="claude:search" content="Simulador de elecciones sindicales a comité de empresa con dos colegios electorales. Se introducen censo, sindicatos y votos, y calcula los delegados por colegio y por sindicato.">
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;600&family=Barlow+Condensed:wght@700&display=swap" rel="stylesheet">
+<style>
+:root{box-sizing:border-box;color-scheme:light;--bg:#e9eef0;--card:#fff;--ink:#10232e;--mut:#536872;--line:#c5d1d6;--sea:#0b4f6c;--on:#fff;--crane:#f2b705;--bad:#b3261e;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:dark;--bg:#0c1a22;--card:#142732;--ink:#e6eef1;--mut:#9db2bc;--line:#2c4654;--sea:#7cc4e0;--on:#0c1a22;--bad:#ff8a80}}
+:root[data-theme=dark]{color-scheme:dark;--bg:#0c1a22;--card:#142732;--ink:#e6eef1;--mut:#9db2bc;--line:#2c4654;--sea:#7cc4e0;--on:#0c1a22;--bad:#ff8a80}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Barlow,system-ui,sans-serif}
+main{max-width:720px;margin:auto;padding:16px}
+h1,h2,h3{font-family:'Barlow Condensed',Barlow,sans-serif;line-height:1.1;margin:0 0 10px}
+h1{font-size:2.1rem;border-bottom:8px solid var(--crane);padding-bottom:10px}
+section{background:var(--card);border:1px solid var(--line);border-radius:6px;padding:14px;margin:14px 0}
+label{display:block;color:var(--mut);font-size:.9rem}
+input[type=number],input[type=text]{width:100%;font:inherit;padding:9px;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:4px}
+button{font:600 1rem Barlow,sans-serif;background:var(--sea);color:var(--on);border:0;border-radius:4px;padding:10px 14px;cursor:pointer}
+.g{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+.row{display:grid;grid-template-columns:1fr 100px;gap:10px;align-items:center;margin:6px 0}
+.row label{color:var(--ink);font-size:1rem}
+.add{display:flex;gap:8px}
+.chip{display:inline-flex;gap:8px;align-items:center;margin:8px 6px 0 0;padding:4px 4px 4px 10px;border:1px solid var(--line);border-radius:4px}
+.chip input{width:34px;height:30px;padding:0;border:0;background:none;cursor:pointer}
+.chip button{background:none;color:var(--mut);padding:2px 8px}
+.seats{display:flex;flex-wrap:wrap;gap:4px;margin:8px 0}
+.seat{width:34px;height:22px;border-radius:2px;background:repeating-linear-gradient(90deg,var(--c) 0 4px,color-mix(in srgb,var(--c) 75%,#000) 4px 6px)}
+.wrap{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+th,td{padding:6px 4px;border-bottom:1px solid var(--line);text-align:right}
+th:first-child,td:first-child{text-align:left}
+.err{color:var(--bad);font-weight:600}
+.mut{color:var(--mut);font-size:.9rem}
+</style>
+</head>
+<body>
+<main>
+<h1>Elecciones sindicales BilboEstiba</h1>
+<section id="gate"><label for="pw">Contraseña</label><div class="add"><input type="password" id="pw" autocomplete="current-password" autocapitalize="none" style="width:100%;font:inherit;padding:9px;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:4px"><button type="button" id="eye" aria-pressed="false">Mostrar</button><button id="enter">Entrar</button></div><p id="pwerr" class="err" role="alert"></p></section>
+<div id="app" hidden>
+<section><h2>Censo</h2>
+<div class="g">
+<label>Censo total<input type="number" min="0" id="tot"></label>
+<label>Técnicos y administrativos<input type="number" min="0" id="c0"></label>
+<label>Especialistas y no cualificados<input type="number" min="0" id="c1"></label>
+</div>
+<div id="info" aria-live="polite"></div></section>
+<section><h2>Sindicatos</h2>
+<div class="add"><input type="text" id="name" placeholder="Nombre del sindicato" aria-label="Nombre del sindicato"><button id="add">Añadir</button></div>
+<div id="chips"></div></section>
+<div id="cols"></div>
+<section><h2>Resultado del comité</h2><div id="res" aria-live="polite"></div></section>
+<p class="mut">Simulación orientativa según los arts. 66 y 71 del Estatuto de los Trabajadores. El 5 % se calcula sobre los votos válidos (candidaturas más blancos). El cociente usa solo los votos de las listas que superan el 5 %. No sustituye el acta de la mesa electoral.</p>
+<div class="add" style="flex-wrap:wrap;margin-bottom:10px"><button id="savef" hidden>Guardar resultado</button><button id="loadf">Recuperar resultado</button><button id="reset">Borrar todo</button></div>
+<input type="file" id="file" accept=".json,application/json" hidden>
+<p id="msg" class="mut" role="status"></p>
+</div>
+</main>
+<script>
+const N=['Técnicos y administrativos','Especialistas y no cualificados'];
+const COL=['#d1342f','#1f77c9','#2e9e5b','#e08a00','#8452b8','#00968f','#c2417c','#7a6a4f'];
+const KEY='bilboestiba-v1';
+let s={tot:'',c:['',''],u:[],b:['',''],next:0};
+try{s=Object.assign(s,JSON.parse(localStorage.getItem(KEY))||{})}catch(e){}
+const $=id=>document.getElementById(id);
+const num=v=>Math.max(0,Math.floor(+v||0));
+const esc=t=>t.replace(/[&<>"]/g,m=>'&#'+m.charCodeAt(0)+';');
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(s))}catch(e){}};
+const size=n=>n<50?0:n<=100?5:n<=250?9:n<=500?13:n<=750?17:n<=1000?21:Math.min(75,2*Math.ceil(n/1000)+21-2);
+// Reparto por cociente y mayores restos, con aritmética entera
+function share(votes,seats){
+  const sum=votes.reduce((a,b)=>a+b,0);
+  if(!sum)return{r:votes.map(()=>0),tie:false};
+  const r=votes.map(v=>Math.floor(v*seats/sum)),rest=votes.map(v=>v*seats%sum);
+  let left=seats-r.reduce((a,b)=>a+b,0);
+  const order=votes.map((v,i)=>i).sort((a,b)=>rest[b]-rest[a]||votes[b]-votes[a]);
+  const tie=left>0&&left<order.length&&rest[order[left-1]]===rest[order[left]];
+  for(let k=0;k<left;k++)r[order[k]]++;
+  return{r,tie};
+}
+function calc(){
+  const tot=num(s.tot),c=s.c.map(num),n=size(tot);
+  const out=$('res');
+  let err='';
+  if(!tot)err='Introduce el censo total y el de cada colegio.';
+  else if(tot<50)err='Con menos de 50 trabajadores no hay comité de empresa, sino delegados de personal. Este simulador no cubre ese caso.';
+  else if(c[0]+c[1]!==tot)err=`Los dos colegios suman ${c[0]+c[1]} y el censo total es ${tot}. Deben coincidir.`;
+  const col=err?null:share(c,n);
+  $('info').innerHTML=err?`<p class="err">${err}</p>`:`<p><b>Comité de ${n} miembros.</b><br>${N.map((x,i)=>`${x}: ${col.r[i]} (${c[i]} × ${n} / ${tot} = ${(c[i]*n/tot).toFixed(2)})`).join('<br>')}</p>`+(col.tie?'<p class="err">Empate de restos entre colegios: debe resolverlo la mesa. Se muestra un reparto provisional.</p>':'');
+  if(err){out.innerHTML='<p class="mut">Completa el censo para ver el resultado.</p>';return}
+  const total=s.u.map(()=>0);
+  let html='';
+  N.forEach((name,k)=>{
+    const list=s.u.map((u,i)=>({u,i,v:num(u.v[k])})).filter(x=>x.u.on[k]);
+    const blank=num(s.b[k]),cand=list.reduce((a,x)=>a+x.v,0),valid=cand+blank,seats=col.r[k];
+    const ok=list.map(x=>x.v>0&&x.v*20>=valid);
+    const d=share(list.map((x,j)=>ok[j]?x.v:0),seats);
+    const used=list.reduce((a,x,j)=>a+(ok[j]?x.v:0),0);
+    html+=`<h3>${name}: ${seats} puestos</h3>`;
+    if(valid>c[k])html+=`<p class="err">Hay ${valid} votos y solo ${c[k]} electores. Revisa las cifras.</p>`;
+    if(!used){html+='<p class="mut">Sin votos a candidaturas todavía.</p>';return}
+    if(d.tie)html+='<p class="err">Empate de restos: el último puesto debe resolverlo la mesa. Reparto provisional.</p>';
+    html+=`<p class="mut">Cociente: ${used} / ${seats} = ${(used/seats).toFixed(2)}</p><div class="wrap"><table><tr><th>Sindicato</th><th>Votos</th><th>% válidos</th><th>Puestos</th></tr>`;
+    list.forEach((x,j)=>{total[x.i]+=d.r[j];html+=`<tr><td>${esc(x.u.n)}${ok[j]?'':' (no llega al 5 %)'}</td><td>${x.v}</td><td>${(100*x.v/valid).toFixed(1)}</td><td><b>${d.r[j]}</b></td></tr>`});
+    html+='</table></div>';
+  });
+  const blocks=s.u.map((u,i)=>`<span class="seat" style="--c:${u.c}" title="${esc(u.n)}"></span>`.repeat(total[i])).join('');
+  out.innerHTML=(blocks?`<div class="seats">${blocks}</div><p>${s.u.map((u,i)=>`<span style="display:inline-block;width:12px;height:12px;background:${u.c}"></span> ${esc(u.n)}: <b>${total[i]}</b>`).join('<br>')}</p>`:'')+html;
+}
+function draw(){
+  $('tot').value=s.tot;$('c0').value=s.c[0];$('c1').value=s.c[1];
+  $('chips').innerHTML=s.u.map((u,i)=>`<span class="chip"><input type="color" data-col="${i}" value="${u.c}" aria-label="Color de ${esc(u.n)}">${esc(u.n)}<button data-del="${i}" aria-label="Quitar ${esc(u.n)}">✕</button></span>`).join('');
+  $('cols').innerHTML=N.map((name,k)=>`<section><h2>Votos: ${name}</h2>${s.u.length?'<p class="mut">Desmarca los sindicatos que no presentan lista en este colegio.</p>':'<p class="mut">Añade primero los sindicatos.</p>'}${s.u.map((u,i)=>`<div class="row"><label><input type="checkbox" data-on="${i},${k}" ${u.on[k]?'checked':''}> ${esc(u.n)}</label><input type="number" min="0" inputmode="numeric" aria-label="Votos de ${esc(u.n)} en ${name}" data-v="${i},${k}" value="${u.v[k]}" ${u.on[k]?'':'disabled'}></div>`).join('')}<div class="row"><label>Votos en blanco</label><input type="number" min="0" inputmode="numeric" aria-label="Votos en blanco en ${name}" data-b="${k}" value="${s.b[k]}"></div></section>`).join('');
+  calc();
+}
+function add(){
+  const n=$('name').value.trim();
+  if(!n||s.u.some(u=>u.n.toLowerCase()===n.toLowerCase()))return;
+  s.u.push({n,c:COL[s.next++%COL.length],on:[true,true],v:['','']});
+  $('name').value='';save();draw();
+}
+$('add').onclick=add;
+$('name').onkeydown=e=>{if(e.key==='Enter')add()};
+document.addEventListener('input',e=>{
+  const t=e.target,d=t.dataset;
+  if(t.id==='tot')s.tot=t.value;
+  else if(t.id==='c0'||t.id==='c1')s.c[+t.id[1]]=t.value;
+  else if(d.v){const[i,k]=d.v.split(',');s.u[i].v[k]=t.value}
+  else if(d.col)s.u[d.col].c=t.value;
+  else if(d.b)s.b[d.b]=t.value;
+  else if(d.on){const[i,k]=d.on.split(',');s.u[i].on[k]=t.checked;save();draw();return}
+  else return;
+  save();calc();
+});
+let armed=false;
+document.addEventListener('click',e=>{
+  const d=e.target.dataset.del;
+  if(d!==undefined){s.u.splice(+d,1);save();draw()}
+  if(e.target.id==='reset'){
+    if(!armed){armed=true;e.target.textContent='Pulsa otra vez para borrar';return}
+    s={tot:'',c:['',''],u:[],b:['',''],next:0};armed=false;e.target.textContent='Borrar todo';save();draw();
+  }
+});
+draw();
+const say=t=>$('msg').textContent=t;
+const val=v=>v===''||v==null?'':String(num(v));
+$('loadf').onclick=()=>$('file').click();
+$('file').onchange=async e=>{
+  const f=e.target.files[0];if(!f)return;
+  try{
+    const d=JSON.parse(await f.text());
+    if(!Array.isArray(d.u)||!Array.isArray(d.c)||!Array.isArray(d.b))throw 0;
+    const u=d.u.map((x,i)=>({n:String(x.n),c:/^#[0-9a-f]{6}$/i.test(x.c)?x.c:COL[i%COL.length],on:[!!x.on[0],!!x.on[1]],v:[val(x.v[0]),val(x.v[1])]}));
+    s={tot:val(d.tot),c:[val(d.c[0]),val(d.c[1])],b:[val(d.b[0]),val(d.b[1])],u,next:u.length};
+    save();draw();say('Recuperado: '+f.name);
+  }catch(x){say('Ese archivo no es una simulación guardada con esta aplicación.')}
+  e.target.value='';
+};
+(async()=>{
+  const dl=window.claude&&await window.claude.use('downloads');
+  const local=({filename,data})=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data],{type:'application/json'}));a.download=filename;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)};
+  $('savef').hidden=false;
+  $('savef').onclick=async()=>{
+    const filename='elecciones-bilboestiba-'+new Date().toLocaleDateString('sv')+'.json';
+    try{await (dl?dl.save.bind(dl):local)({filename,data:JSON.stringify(s,null,2)});say('Guardado: '+filename)}
+    catch(x){say('No se ha guardado el archivo. Puedes volver a intentarlo.')}
+  };
+})();
+const enter=async()=>{
+  const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode($('pw').value.trim().toLowerCase()));
+  if([...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('')==='68d6a11af16446dd275233a0d5e738d9564cfd597611c276ab1f559a2c07bfa9'){$('gate').hidden=true;$('app').hidden=false}
+  else $('pwerr').textContent='Contraseña incorrecta.';
+};
+$('enter').onclick=enter;
+$('eye').onclick=()=>{
+  const show=$('pw').type==='password';
+  $('pw').type=show?'text':'password';
+  $('eye').textContent=show?'Ocultar':'Mostrar';
+  $('eye').setAttribute('aria-pressed',show);
+};
+$('pw').onkeydown=e=>{if(e.key==='Enter')enter()};
+</script>
+</body>
+</html>
